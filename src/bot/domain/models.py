@@ -17,6 +17,7 @@ class Topic(str, Enum):
     UNPAID = "UNPAID"
     PAID = "PAID"
     KOK = "KOK"
+    PP = "PP"
 
 
 class EventType(str, Enum):
@@ -41,6 +42,7 @@ class ParsedLine:
     qty: int
     total_riel: int
     remark: str | None
+    pp: bool = False
 
 
 @dataclass(frozen=True)

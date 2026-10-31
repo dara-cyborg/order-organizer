@@ -7,14 +7,14 @@ from typing import Protocol
 
 from .domain.models import (
     Actor,
+    CashSummary,
     IncomingMessage,
     MessageRef,
     Order,
     OrderStatus,
     ParsedLine,
-    Transition,
-    CashSummary,
     Topic,
+    Transition,
 )
 
 
@@ -60,5 +60,7 @@ class MessageFormatter(Protocol):
     def paid_post(self, order: Order) -> str: ...
 
     def kok_post(self, order: Order) -> str: ...
+
+    def pp_post(self, order: Order) -> str: ...
 
     def moved_notice(self, order: Order, topic: Topic) -> str: ...

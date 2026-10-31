@@ -41,6 +41,35 @@ async def on_kok(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await _run_command(update, context, "kok")
 
 
+async def on_pp(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    message = update.effective_message
+    if message is None or message.from_user is None:
+        return
+    settings = context.bot_data["settings"]
+    if (
+        settings.allowed_user_ids
+        and message.from_user.id not in settings.allowed_user_ids
+    ):
+        await message.reply_text(messages.error_not_authorized())
+        return
+    if not settings.pp_enabled:
+        await message.reply_text(messages.error_pp_disabled())
+        return
+    reply = message.reply_to_message
+    if reply is None or is_topic_creation_reply(reply):
+        await message.reply_text(messages.error_no_reply())
+        return
+    actor = Actor(message.from_user.id, message.from_user.full_name)
+    ref = MessageRef(reply.chat_id, reply.message_id)
+    try:
+        results = await context.bot_data["service"].add_to_pp(ref, actor, message.date)
+    except DomainError as exc:
+        await message.reply_text(_error_text(exc))
+        return
+    if results and all(not added for _, added in results):
+        await message.reply_text(messages.pp_already())
+
+
 async def on_total(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     message = update.effective_message
     if message is None or message.from_user is None:

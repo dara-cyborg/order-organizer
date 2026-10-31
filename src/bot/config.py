@@ -19,6 +19,8 @@ class Settings:
     thread_unpaid: int
     thread_paid: int
     thread_kok: int
+    thread_pp: int | None
+    pp_enabled: bool
     allowed_user_ids: frozenset[int]
     total_allowed_user_ids: frozenset[int]
     db_path: str
@@ -48,12 +50,16 @@ def load_settings(
     date_format = _required(values, "DATE_FORMAT")
     _validate_timezone(timezone)
 
+    pp_enabled = _boolean(values, "PP_ENABLED", True)
+    thread_pp = _integer(values, "THREAD_PP") if pp_enabled else None
     return Settings(
         bot_token=bot_token,
         chat_id=_integer(values, "CHAT_ID"),
         thread_unpaid=_integer(values, "THREAD_UNPAID"),
         thread_paid=_integer(values, "THREAD_PAID"),
         thread_kok=_integer(values, "THREAD_KOK"),
+        thread_pp=thread_pp,
+        pp_enabled=pp_enabled,
         allowed_user_ids=_integer_set(values.get("ALLOWED_USER_IDS", "")),
         total_allowed_user_ids=_integer_set(values.get("TOTAL_ALLOWED_USER_IDS", "")),
         db_path=db_path,

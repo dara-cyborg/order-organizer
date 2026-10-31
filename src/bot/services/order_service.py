@@ -2,8 +2,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from decimal import Decimal
+from datetime import UTC, datetime
 
 from ..domain.errors import AlreadyPaid, NoOrderFound, PrepaidExceedsTotal, PublishError
 from ..domain.ledger import plan_kok, plan_paid
@@ -29,6 +28,7 @@ class OrderPolicy:
     delete_kok_on_paid: bool = True
     settle_kok_by_name: bool = True
     on_delete_fail: str = "edit"
+    pp_enabled: bool = True
 
 
 class OrderService:
@@ -69,7 +69,32 @@ class OrderService:
                     await self._publisher.edit(Topic.UNPAID, order.unpaid_post_id, text)
             except Exception:
                 logger.exception("Failed to publish unpaid order %s", order.id)
+            if self._policy.pp_enabled and line.pp and Topic.PP not in order.posts:
+                await self._create_pp_post(order)
         return registered
+
+    async def add_to_pp(
+        self, ref: MessageRef, actor: Actor, occurred_at: datetime
+    ) -> list[tuple[Order, bool]]:
+        orders = self._orders_or_raise(ref)
+        if not self._policy.pp_enabled:
+            return [(order, False) for order in orders]
+        results = []
+        for order in orders:
+            if Topic.PP in order.posts:
+                results.append((order, False))
+                continue
+            try:
+                post_id = await self._publisher.post(Topic.PP, self._fmt.pp_post(order))
+                set_post = getattr(self._repo, "set_post", None)
+                if set_post is not None:
+                    set_post(order.id, Topic.PP, post_id)
+                order.posts[Topic.PP] = post_id
+                results.append((order, True))
+            except Exception:
+                logger.exception("Failed to publish PP order %s", order.id)
+                results.append((order, False))
+        return results
 
     async def mark_paid(
         self,
@@ -93,7 +118,7 @@ class OrderService:
                 order,
                 settled,
                 actor,
-                occurred_at or datetime.now(timezone.utc),
+                occurred_at or datetime.now(UTC),
             )
             applied = self._apply(transitions)
             changed = applied[0]
@@ -112,6 +137,8 @@ class OrderService:
             if succeeded and self._policy.delete_kok_on_paid:
                 for settled in applied[1:]:
                     await self.remove_post(settled, Topic.KOK, Topic.PAID)
+            for synced in applied:
+                await self._sync_pp_post(synced)
         return updated
 
     async def mark_kok(
@@ -137,9 +164,7 @@ class OrderService:
                 logger.warning("Prepaid exceeds total for order %s", order.id)
                 continue
             changed = self._apply(
-                plan_kok(
-                    order, prepaid, actor, occurred_at or datetime.now(timezone.utc)
-                )
+                plan_kok(order, prepaid, actor, occurred_at or datetime.now(UTC))
             )[0]
             updated.append(changed)
             succeeded = await self._publish_status(
@@ -153,6 +178,7 @@ class OrderService:
             )
             if succeeded and self._policy.delete_unpaid_on_move:
                 await self.remove_post(changed, Topic.UNPAID, Topic.KOK)
+            await self._sync_pp_post(changed)
         if not updated and prepaid is not None:
             raise PrepaidExceedsTotal("Prepaid exceeds every matched order total")
         return updated
@@ -192,6 +218,25 @@ class OrderService:
         except Exception:
             logger.exception("Failed to publish status for order %s", order_id)
             return False
+
+    async def _create_pp_post(self, order: Order) -> None:
+        try:
+            post_id = await self._publisher.post(Topic.PP, self._fmt.pp_post(order))
+            set_post = getattr(self._repo, "set_post", None)
+            if set_post is not None:
+                set_post(order.id, Topic.PP, post_id)
+            order.posts[Topic.PP] = post_id
+        except Exception:
+            logger.exception("Failed to publish PP order %s", order.id)
+
+    async def _sync_pp_post(self, order: Order) -> None:
+        post_id = order.posts.get(Topic.PP)
+        if post_id is None:
+            return
+        try:
+            await self._publisher.edit(Topic.PP, post_id, self._fmt.pp_post(order))
+        except Exception:
+            logger.exception("Failed to sync PP order %s", order.id)
 
     async def remove_post(self, order: Order, topic: Topic, moved_to: Topic) -> None:
         post_id = order.posts.get(topic)

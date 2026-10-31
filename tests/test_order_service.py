@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -19,9 +19,7 @@ from bot.domain.models import (
     OrderStatus,
     Topic,
 )
-from bot.domain.parser import parse_message_text
 from bot.services.order_service import OrderPolicy, OrderService
-
 
 ACTOR = Actor(7, "Staff")
 
@@ -72,6 +70,11 @@ class FakeRepo:
     def set_unpaid_post_id(self, order_id: int, post_id: int) -> None:
         self.orders[order_id].unpaid_post_id = post_id
 
+    def set_post(self, order_id: int, topic: Topic, post_id: int) -> None:
+        self.orders[order_id].posts[topic] = post_id
+        if topic == Topic.UNPAID:
+            self.orders[order_id].unpaid_post_id = post_id
+
     def update_status(
         self, order_id: int, status: OrderStatus, actor: Actor, prepaid_usd=None
     ) -> Order:
@@ -102,7 +105,6 @@ class FakePublisher:
         self.deletes.append((topic, message_id))
 
 
-
 class FakeFormatter:
     def unpaid_post(self, order: Order) -> str:
         return f"unpaid:{order.name}"
@@ -113,6 +115,9 @@ class FakeFormatter:
     def kok_post(self, order: Order) -> str:
         return f"kok:{order.name}:{order.prepaid_usd}"
 
+    def pp_post(self, order: Order) -> str:
+        return f"pp:{order.name}:{order.status.value}"
+
     def moved_notice(self, order: Order, topic: Topic) -> str:
         return f"moved:{order.name}:{topic.value}"
 
@@ -121,7 +126,7 @@ def _message(text: str) -> IncomingMessage:
     return IncomingMessage(
         MessageRef(-100, 42),
         text,
-        datetime(2026, 10, 27, 5, tzinfo=timezone.utc),
+        datetime(2026, 10, 27, 5, tzinfo=UTC),
         ACTOR,
     )
 
@@ -137,7 +142,7 @@ def test_registers_each_record_and_is_idempotent() -> None:
     message = _message("A=10$=1=1000\nB=20$=2=2000")
 
     first = asyncio.run(service.register_message(message))
-    second = asyncio.run(service.register_message(message))
+    asyncio.run(service.register_message(message))
 
     assert [order.name for order in first] == ["A", "B"]
     assert len(repo.orders) == 2
@@ -145,8 +150,19 @@ def test_registers_each_record_and_is_idempotent() -> None:
     assert len(publisher.edits) == 2
 
 
-def test_mark_paid_updates_all_records_and_publishes_each() -> None:
+def test_pp_remark_registers_and_syncs_after_paid() -> None:
     service, repo, publisher = _service()
+
+    asyncio.run(service.register_message(_message("A=10$=1=1000 pp")))
+    asyncio.run(service.mark_paid(MessageRef(-100, 42), ACTOR))
+
+    assert repo.orders[1].posts[Topic.PP] == 1002
+    assert publisher.posts[1] == (Topic.PP, "pp:A:PENDING")
+    assert publisher.edits[-1] == (Topic.PP, 1002, "pp:A:PAID")
+
+
+def test_mark_paid_updates_all_records_and_publishes_each() -> None:
+    service, _repo, publisher = _service()
     asyncio.run(service.register_message(_message("A=10$=1=1000\nB=20$=2=2000")))
 
     updated = asyncio.run(service.mark_paid(MessageRef(-100, 42), ACTOR))
@@ -156,13 +172,13 @@ def test_mark_paid_updates_all_records_and_publishes_each() -> None:
 
 
 def test_mark_kok_supports_prepaid_and_rejects_excess() -> None:
-    service, repo, publisher = _service()
+    service, _repo, publisher = _service()
     asyncio.run(service.register_message(_message("A=10$=1=1000")))
 
     updated = asyncio.run(service.mark_kok(MessageRef(-100, 42), "5$", ACTOR))
 
     assert updated[0].status == OrderStatus.KOK
-    assert updated[0].prepaid_usd == Decimal("5")
+    assert updated[0].prepaid_usd == Decimal(5)
     assert publisher.posts[-1][0] == Topic.KOK
 
     with pytest.raises(PrepaidExceedsTotal):

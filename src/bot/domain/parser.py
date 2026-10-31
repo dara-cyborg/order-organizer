@@ -32,6 +32,13 @@ def parse_message_text(text: str) -> list[ParsedLine]:
         if not name or qty < 1:
             continue
 
+        remark_tokens = match["remark"].split() if match["remark"] else []
+        pp = any(token.strip(".,;:!?").lower() == "pp" for token in remark_tokens)
+        remark_tokens = [
+            token for token in remark_tokens if token.strip(".,;:!?").lower() != "pp"
+        ]
+        remark = " ".join(remark_tokens) or None
+
         results.append(
             ParsedLine(
                 line_index=line_index,
@@ -39,7 +46,8 @@ def parse_message_text(text: str) -> list[ParsedLine]:
                 total_usd=Decimal(match["usd"]),
                 qty=qty,
                 total_riel=int(match["riel"].replace(",", "")),
-                remark=match["remark"].strip() if match["remark"] else None,
+                remark=remark,
+                pp=pp,
             )
         )
     return results

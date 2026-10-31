@@ -5,8 +5,8 @@ import logging
 from telegram import Bot
 
 from ..config import Settings
-from ..domain.models import Topic
 from ..domain.errors import PublishError
+from ..domain.models import Topic
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +39,11 @@ class TelegramPublisher:
                 text=text,
             )
         except Exception as exc:
+            if "message is not modified" in str(exc).lower():
+                logger.info(
+                    "Telegram edit was already up to date message_id=%s", message_id
+                )
+                return
             logger.exception(
                 "Telegram edit failed chat_id=%s message_id=%s",
                 self._settings.chat_id,
@@ -60,10 +65,9 @@ class TelegramPublisher:
             )
         except Exception as exc:
             logger.exception(
-                "Telegram delete failed chat_id=%s message_id=%s error=%s",
+                "Telegram delete failed chat_id=%s message_id=%s",
                 self._settings.chat_id,
                 message_id,
-                exc,
             )
             raise PublishError(str(exc)) from exc
 
@@ -73,4 +77,5 @@ class TelegramPublisher:
             Topic.UNPAID: self._settings.thread_unpaid,
             Topic.PAID: self._settings.thread_paid,
             Topic.KOK: self._settings.thread_kok,
+            Topic.PP: getattr(self._settings, "thread_pp", None),
         }[topic]

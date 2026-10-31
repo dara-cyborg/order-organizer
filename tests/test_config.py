@@ -10,6 +10,7 @@ def _values() -> dict[str, str]:
         "THREAD_UNPAID": "10",
         "THREAD_PAID": "20",
         "THREAD_KOK": "30",
+        "THREAD_PP": "40",
         "DB_PATH": "./data/orders.db",
         "TIMEZONE": "Asia/Phnom_Penh",
         "DATE_FORMAT": "%d/%m/%Y",
@@ -26,6 +27,8 @@ def test_load_settings_parses_values_and_defaults() -> None:
     assert settings.mark_pending_as_paid is False
     assert settings.reply_on_parse_error is False
     assert settings.log_level == "INFO"
+    assert settings.thread_pp == 40
+    assert settings.pp_enabled is True
 
 
 def test_load_settings_parses_optional_values() -> None:
@@ -70,7 +73,16 @@ def test_load_settings_parses_v11_delete_policy_flags() -> None:
 
 @pytest.mark.parametrize(
     "key",
-    ["BOT_TOKEN", "CHAT_ID", "THREAD_UNPAID", "THREAD_PAID", "THREAD_KOK", "DB_PATH", "TIMEZONE", "DATE_FORMAT"],
+    [
+        "BOT_TOKEN",
+        "CHAT_ID",
+        "THREAD_UNPAID",
+        "THREAD_PAID",
+        "THREAD_KOK",
+        "DB_PATH",
+        "TIMEZONE",
+        "DATE_FORMAT",
+    ],
 )
 def test_load_settings_rejects_missing_required_values(key: str) -> None:
     values = _values()

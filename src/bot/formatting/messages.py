@@ -26,6 +26,9 @@ class ConfiguredMessageFormatter:
     def kok_post(self, order: Order) -> str:
         return kok_post(order, self._info)
 
+    def pp_post(self, order: Order) -> str:
+        return pp_post(order, self._info)
+
     def moved_notice(self, order: Order, topic: Topic) -> str:
         return moved_notice(order, topic)
 
@@ -70,6 +73,28 @@ def kok_post(order: Order, info: FormattingInfo) -> str:
     return "\n".join(lines)
 
 
+def status_note(status) -> str:
+    return {
+        "PENDING": "🕐 មិនទាន់ pay",
+        "PAID": "✅ pay ហើយ",
+        "KOK": "📦 ទុកអីវ៉ាន់",
+    }[status.value if hasattr(status, "value") else status]
+
+
+def pp_post(order: Order, info: FormattingInfo) -> str:
+    lines = [
+        status_note(order.status),
+        f"👤 Name: {order.name}",
+        f"🔢 Qty: {order.qty}",
+        f"💵 Total: {_format_usd(order.total_usd)}",
+        f"💴 Total: {_format_riel(order.total_riel)}",
+    ]
+    if order.remark:
+        lines.append(f"📝 Remark: {order.remark}")
+    lines.append(f"📅 Date: {_format_date(order.created_at, info)}")
+    return "\n".join(lines)
+
+
 def moved_notice(order: Order, topic: Topic) -> str:
     return f"↪️ {order.name} — moved to {topic.value}"
 
@@ -95,6 +120,14 @@ def error_no_reply() -> str:
 
 def error_not_found() -> str:
     return "No order found"
+
+
+def pp_already() -> str:
+    return "already in PP"
+
+
+def error_pp_disabled() -> str:
+    return "PP is disabled"
 
 
 def error_already_paid() -> str:

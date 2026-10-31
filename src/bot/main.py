@@ -20,6 +20,7 @@ from .telegram_layer.handlers import (
     on_error,
     on_kok,
     on_paid,
+    on_pp,
     on_text,
     on_total,
     topic_id,
@@ -45,6 +46,7 @@ def build_application() -> Application:
         settings.delete_kok_on_paid,
         settings.settle_kok_by_name,
         settings.on_delete_fail,
+        settings.pp_enabled,
     )
     service = OrderService(repo, publisher, formatter, policy)
     report_service = ReportService(repo, ZoneInfo(settings.timezone))
@@ -57,6 +59,7 @@ def build_application() -> Application:
     )
     application.add_handler(CommandHandler("paid", on_paid))
     application.add_handler(CommandHandler("kok", on_kok))
+    application.add_handler(CommandHandler("pp", on_pp))
     application.add_handler(CommandHandler("total", on_total))
     application.add_handler(CommandHandler("topicid", topic_id))
     application.add_error_handler(on_error)

@@ -217,6 +217,45 @@ needs to change.
 
 ## Deployment
 
+### Update an existing deployment from GitHub
+
+When a tested update has been pushed to GitHub, run these steps on the
+Droplet. Replace `/opt/telegram-order-bot` with the installation directory
+if a different path was used.
+
+```bash
+# 1. Stop the bot while the update is applied
+sudo systemctl stop telegram-order-bot
+
+# 2. Back up the SQLite database
+sudo mkdir -p /opt/backups/telegram-order-bot
+sudo sqlite3 /opt/telegram-order-bot/data/orders.db \
+  ".backup '/opt/backups/telegram-order-bot/orders-before-update-$(date +%Y%m%d-%H%M%S).db'"
+
+# 3. Download the latest tested commit
+sudo -u telegram-order-bot -H git -C /opt/telegram-order-bot pull --ff-only
+
+# 4. Reinstall dependencies
+sudo -u telegram-order-bot -H \
+  /opt/telegram-order-bot/.venv/bin/python -m pip install \
+  -r /opt/telegram-order-bot/requirements.txt
+
+# 5. Start and verify the bot
+sudo systemctl start telegram-order-bot
+sudo systemctl status telegram-order-bot --no-pager
+sudo journalctl -u telegram-order-bot --since "5 minutes ago" --no-pager
+```
+
+Use `git pull --ff-only` rather than `git reset --hard` or `git pull` that
+creates a merge commit on the server. If the pull reports local changes or a
+non-fast-forward update, stop and inspect the server repository before
+continuing.
+
+After the service starts, test one order in a test Telegram group and confirm
+that existing records remain intact. The full procedure, including deploy-key
+authentication, database integrity checks, smoke tests, and rollback guidance,
+is in [`deployment.md`, section 12](deployment.md#12-deploy-an-application-update).
+
 ### systemd
 
 On a Linux host, copy the application to a dedicated directory, create a

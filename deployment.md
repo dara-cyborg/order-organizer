@@ -1,5 +1,15 @@
 I’m tailoring the checklist to this bot’s actual deployment model: SQLite + long polling + systemd, with no inbound web port required.
 
+## Updating after a GitHub repository change
+
+Use section 12 below whenever a tested update has been pushed to GitHub.
+The procedure stops the bot, backs up SQLite, pulls only a fast-forward commit,
+reinstalls dependencies, restarts the service, and runs a post-update smoke
+test. It does not replace `/opt/telegram-order-bot/.env` or the
+`data/orders.db` database file.
+
+Quick link: [Deploy an application update](#12-deploy-an-application-update)
+
 Find files matching `**/.env.example`
 
 Read , lines 1 to 120

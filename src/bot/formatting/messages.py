@@ -36,10 +36,10 @@ class ConfiguredMessageFormatter:
 def unpaid_post(order: Order, info: FormattingInfo) -> str:
     lines = [
         "🕐 មិនទាន់ pay",
-        f"👤 Name: {order.name}",
-        f"📦 Qty: {order.qty}",
-        f"💵 Total: {_format_usd(order.total_usd)}",
-        f"💴 Total: {_format_riel(order.total_riel)}",
+        f"👤 ឈ្មោះ: {order.name}",
+        f"📦 ចំនួនអីវ៉ាន់: {order.qty}",
+        f"💵 សរុបជា $: {_format_usd(order.total_usd)}",
+        f"💴 សរុបជា ៛: {_format_riel(order.total_riel)}",
     ]
     if order.remark:
         lines.append(f"📝 Remark: {order.remark}")
@@ -51,11 +51,11 @@ def paid_post(order: Order, info: FormattingInfo) -> str:
     return "\n".join(
         [
             "✅ Paid",
-            f"Name: {order.name}",
-            f"Qty: {order.qty}",
-            f"Total USD: {_format_usd(order.total_usd)}",
-            f"Total Riel: {_format_riel(order.total_riel)}",
-            f"Date: {_format_date(order.created_at, info)}",
+            f"ឈ្មោះ: {order.name}",
+            f"ចំនួនអីវ៉ាន់: {order.qty}",
+            f"សរុបជា $: {_format_usd(order.total_usd)}",
+            f"សរុបជា ៛: {_format_riel(order.total_riel)}",
+            f"ថ្ងៃខែឆ្នាំ: {_format_date(order.created_at, info)}",
         ]
     )
 
@@ -84,10 +84,10 @@ def status_note(status) -> str:
 def pp_post(order: Order, info: FormattingInfo) -> str:
     lines = [
         status_note(order.status),
-        f"👤 Name: {order.name}",
-        f"🔢 Qty: {order.qty}",
-        f"💵 Total: {_format_usd(order.total_usd)}",
-        f"💴 Total: {_format_riel(order.total_riel)}",
+        f"👤 ឈ្មោះ: {order.name}",
+        f"🔢 ចំនួនអីវ៉ាន់: {order.qty}",
+        f"💵 សរុបជា $: {_format_usd(order.total_usd)}",
+        f"💴 សរុបជា ៛: {_format_riel(order.total_riel)}",
     ]
     if order.remark:
         lines.append(f"📝 Remark: {order.remark}")

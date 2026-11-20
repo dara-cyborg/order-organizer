@@ -274,3 +274,5 @@ Polling does not require a public IP address or inbound HTTP port.
 - Monitor logs for Telegram polling conflicts and publish failures.
 - Run only one instance per bot token.
 - Test upgrades in a separate Telegram group before production deployment.
+- For the production update procedure, including the SQLite backup, use
+  [`deployment.md`](deployment.md#12-deploy-an-application-update).

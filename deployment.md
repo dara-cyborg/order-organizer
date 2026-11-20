@@ -368,7 +368,106 @@ Add:
 
 At least one backup copy should be stored outside the Droplet. A Droplet-local backup does not protect against disk loss or account problems.
 
-## 12. Operational commands
+## 12. Deploy an application update
+
+Use this procedure when a tested change has been pushed to the repository. Run
+the commands on the Droplet as an administrative user. The production `.env`
+and SQLite database stay on the Droplet; do not overwrite either with local
+files.
+
+### 12.1 Stop the service and back up SQLite
+
+```bash
+systemctl stop telegram-order-bot
+
+mkdir -p /opt/backups/telegram-order-bot
+sqlite3 /opt/telegram-order-bot/data/orders.db \
+  ".backup '/opt/backups/telegram-order-bot/orders-before-update-$(date +%Y%m%d-%H%M%S).db'"
+
+sqlite3 /opt/telegram-order-bot/data/orders.db "PRAGMA integrity_check;"
+```
+
+The integrity check must return `ok`. Do not continue if it reports an error.
+
+### 12.2 Pull the tested revision
+
+When the read-only deploy key is configured, use it explicitly:
+
+```bash
+sudo -u telegram-order-bot -H \
+  env GIT_SSH_COMMAND="ssh -i /var/lib/telegram-order-bot/ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/var/lib/telegram-order-bot/ssh/known_hosts" \
+  git -C /opt/telegram-order-bot pull --ff-only
+```
+
+If the repository uses another configured Git credential, this is sufficient:
+
+```bash
+sudo -u telegram-order-bot -H \
+  git -C /opt/telegram-order-bot pull --ff-only
+```
+
+`--ff-only` prevents an accidental merge on the server. If Git reports local
+changes or a non-fast-forward update, stop and investigate; do not force the
+pull or reset the repository.
+
+### 12.3 Install dependency changes
+
+```bash
+sudo -u telegram-order-bot -H \
+  /opt/telegram-order-bot/.venv/bin/python -m pip install \
+  -r /opt/telegram-order-bot/requirements.txt
+```
+
+Numbered SQLite migrations are applied automatically when the application
+starts. Do not edit an already-applied migration or run migrations manually.
+
+### 12.4 Start and verify the service
+
+```bash
+systemctl start telegram-order-bot
+systemctl status telegram-order-bot --no-pager
+systemctl is-active telegram-order-bot
+```
+
+Inspect startup and migration output:
+
+```bash
+journalctl -u telegram-order-bot --since "5 minutes ago" --no-pager
+```
+
+Confirm that the logs contain the expected configured topic threads:
+
+```text
+Configured topic threads: unpaid=... paid=... kok=...
+```
+
+For a live view while testing:
+
+```bash
+journalctl -u telegram-order-bot -f
+```
+
+### 12.5 Run a post-update smoke test
+
+In a test group when possible:
+
+- Register one test order and confirm one Unpaid message is created.
+- Reply with `/paid` or `/kok` and confirm the status update succeeds.
+- Confirm existing orders and totals are still present.
+- Confirm the service remains active after the test.
+
+If the update fails to start or the smoke test fails, stop the service before
+making further changes and preserve the backup created in step 12.1:
+
+```bash
+systemctl stop telegram-order-bot
+```
+
+Do not restore the database unless data corruption is confirmed. First inspect
+the service logs and repository state, then roll back the application revision
+using the normal Git workflow and restart the service.
+
+## 13. Operational commands
 
 Start:
 

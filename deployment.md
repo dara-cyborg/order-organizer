@@ -401,6 +401,17 @@ The integrity check must return `ok`. Do not continue if it reports an error.
 
 ### 12.2 Pull the tested revision
 
+The repository should be owned by the service account. If Git reports
+`detected dubious ownership`, repair ownership instead of adding a
+`safe.directory` exception for the `root` account:
+
+```bash
+chown -R telegram-order-bot:telegram-order-bot /opt/telegram-order-bot
+sudo -u telegram-order-bot -H \
+  git -C /opt/telegram-order-bot remote set-url origin \
+  git@github.com:dara-cyborg/order-organizer.git
+```
+
 When the read-only deploy key is configured, use it explicitly:
 
 ```bash

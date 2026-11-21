@@ -19,6 +19,7 @@ from .telegram_layer.handlers import (
     on_edited_text,
     on_error,
     on_kok,
+    on_luy,
     on_paid,
     on_pp,
     on_text,
@@ -60,6 +61,7 @@ def build_application() -> Application:
     application.add_handler(CommandHandler("paid", on_paid))
     application.add_handler(CommandHandler("kok", on_kok))
     application.add_handler(CommandHandler("pp", on_pp))
+    application.add_handler(CommandHandler("luy", on_luy))
     application.add_handler(CommandHandler("total", on_total))
     application.add_handler(CommandHandler("topicid", topic_id))
     application.add_error_handler(on_error)

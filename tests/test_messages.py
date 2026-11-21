@@ -1,7 +1,14 @@
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from bot.domain.models import Actor, CashSummary, MessageRef, Order, OrderStatus
+from bot.domain.models import (
+    Actor,
+    CashSummary,
+    MessageRef,
+    Order,
+    OrderRangeSummary,
+    OrderStatus,
+)
 from bot.formatting import messages
 
 
@@ -99,4 +106,11 @@ def test_total_report_empty_snapshot() -> None:
     summary = CashSummary(Decimal("0"), 0, Decimal("0"), 0)
     assert messages.total_report(summary, date(2026, 10, 27), "%d/%m/%Y") == (
         "No payment recorded on 27/10/2026"
+    )
+
+
+def test_luy_report_snapshot() -> None:
+    summary = OrderRangeSummary(3, Decimal("46.50"), 190000)
+    assert messages.luy_report(summary) == (
+        "💰 Range total\n" "📦 Orders: 3\n" "💵 Total: $46.50\n" "💴 Total: 190,000៛"
     )

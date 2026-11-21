@@ -11,6 +11,7 @@ from .domain.models import (
     IncomingMessage,
     MessageRef,
     Order,
+    OrderRangeSummary,
     OrderStatus,
     ParsedLine,
     Topic,
@@ -37,6 +38,8 @@ class OrderRepository(Protocol):
 
     def sum_cash(self, start_utc: datetime, end_utc: datetime) -> CashSummary: ...
 
+    def sum_order_range(self, ref: MessageRef) -> OrderRangeSummary: ...
+
     def update_status(
         self,
         order_id: int,
@@ -62,5 +65,7 @@ class MessageFormatter(Protocol):
     def kok_post(self, order: Order) -> str: ...
 
     def pp_post(self, order: Order) -> str: ...
+
+    def luy_report(self, summary: OrderRangeSummary) -> str: ...
 
     def moved_notice(self, order: Order, topic: Topic) -> str: ...

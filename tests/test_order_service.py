@@ -16,6 +16,7 @@ from bot.domain.models import (
     IncomingMessage,
     MessageRef,
     Order,
+    OrderRangeSummary,
     OrderStatus,
     Topic,
 )
@@ -64,8 +65,27 @@ class FakeRepo:
         return [
             order
             for order in self.orders.values()
-            if order.ref == ref or order.unpaid_post_id == ref.message_id
+            if order.ref == ref
+            or order.unpaid_post_id == ref.message_id
+            or ref.message_id in order.posts.values()
         ]
+
+    def sum_order_range(self, ref: MessageRef) -> OrderRangeSummary:
+        matched = self.find_by_message(ref)
+        if not matched:
+            return OrderRangeSummary(0, Decimal("0"), 0)
+        start_message = min(order.ref.message_id for order in matched)
+        ranged = [
+            order
+            for order in self.orders.values()
+            if order.ref.chat_id == ref.chat_id
+            and order.ref.message_id >= start_message
+        ]
+        return OrderRangeSummary(
+            len(ranged),
+            sum((order.total_usd for order in ranged), Decimal("0")),
+            sum(order.total_riel for order in ranged),
+        )
 
     def set_unpaid_post_id(self, order_id: int, post_id: int) -> None:
         self.orders[order_id].unpaid_post_id = post_id
@@ -256,3 +276,32 @@ def test_paid_reply_to_unpaid_bot_post_also_deletes_it() -> None:
     asyncio.run(service.mark_paid(MessageRef(-100, 1001), ACTOR))
 
     assert publisher.deletes == [(Topic.UNPAID, 1001)]
+
+
+def test_sum_from_message_returns_range_without_mutating_orders() -> None:
+    service, repo, publisher = _service()
+    asyncio.run(
+        service.register_message(
+            IncomingMessage(
+                MessageRef(-100, 41),
+                "A=10$=1=1000",
+                datetime(2026, 10, 27, 6, tzinfo=UTC),
+                ACTOR,
+            )
+        )
+    )
+
+    summary = service.sum_from_message(MessageRef(-100, 41))
+
+    assert summary.order_count == 1
+    assert summary.total_usd == Decimal(10)
+    assert summary.total_riel == 1000
+    assert repo.orders[1].status == OrderStatus.PENDING
+    assert publisher.posts
+
+
+def test_sum_from_message_rejects_unknown_reply() -> None:
+    service, _, _ = _service()
+
+    with pytest.raises(NoOrderFound):
+        service.sum_from_message(MessageRef(-100, 999))

@@ -11,6 +11,7 @@ from ..domain.models import (
     IncomingMessage,
     MessageRef,
     Order,
+    OrderRangeSummary,
     OrderStatus,
     Topic,
 )
@@ -43,6 +44,11 @@ class OrderService:
         self._publisher = publisher
         self._fmt = fmt
         self._policy = policy or OrderPolicy()
+
+    def sum_from_message(self, ref: MessageRef) -> OrderRangeSummary:
+        if not self._orders_or_raise(ref):
+            raise NoOrderFound(f"No order found for {ref}")
+        return self._repo.sum_order_range(ref)
 
     async def register_message(self, msg: IncomingMessage) -> list[Order]:
         registered: list[Order] = []

@@ -100,3 +100,10 @@ class CashSummary:
     @property
     def total_usd(self) -> Decimal:
         return self.paid_usd + self.kok_usd
+
+
+@dataclass(frozen=True)
+class OrderRangeSummary:
+    order_count: int
+    total_usd: Decimal
+    total_riel: int

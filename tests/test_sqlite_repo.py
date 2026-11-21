@@ -137,3 +137,68 @@ def test_sum_cash_empty_range_returns_zero_summary() -> None:
     assert summary.paid_count == 0
     assert summary.kok_usd == Decimal("0")
     assert summary.kok_count == 0
+
+
+def test_sum_order_range_includes_all_statuses_from_reply_to_end() -> None:
+    connection = sqlite3.connect(":memory:")
+    repo = SQLiteOrderRepository(connection)
+
+    first = repo.upsert_order(
+        IncomingMessage(
+            MessageRef(-100, 40),
+            "A",
+            datetime(2026, 10, 27, 5, tzinfo=timezone.utc),
+            Actor(7, "Staff"),
+        ),
+        _line(name="A", usd="10", line_index=0),
+    )
+    repo.upsert_order(
+        IncomingMessage(
+            MessageRef(-100, 41),
+            "B",
+            datetime(2026, 10, 27, 6, tzinfo=timezone.utc),
+            Actor(7, "Staff"),
+        ),
+        _line(name="B", usd="26", line_index=0),
+    )
+    end = repo.upsert_order(
+        IncomingMessage(
+            MessageRef(-100, 42),
+            "C",
+            datetime(2026, 10, 27, 7, tzinfo=timezone.utc),
+            Actor(7, "Staff"),
+        ),
+        _line(name="C", usd="12.5", line_index=0),
+    )
+    repo.update_status(first.id, OrderStatus.PAID, Actor(8, "Cashier"))
+    repo.update_status(end.id, OrderStatus.KOK, Actor(8, "Cashier"), Decimal(5))
+
+    summary = repo.sum_order_range(MessageRef(-100, 41))
+
+    assert summary.order_count == 2
+    assert summary.total_usd == Decimal("38.50")
+    assert summary.total_riel == 212000
+
+
+def test_sum_order_range_includes_whole_start_message() -> None:
+    connection = sqlite3.connect(":memory:")
+    repo = SQLiteOrderRepository(connection)
+
+    repo.upsert_order(
+        _message(message_id=41),
+        _line(name="A", usd="10", line_index=0),
+    )
+    repo.upsert_order(
+        _message(message_id=41),
+        _line(name="B", usd="20", line_index=1),
+    )
+    repo.upsert_order(
+        _message(message_id=42),
+        _line(name="C", usd="30", line_index=0),
+    )
+
+    summary = repo.sum_order_range(MessageRef(-100, 41))
+
+    assert summary.order_count == 3
+    assert summary.total_usd == Decimal("60.00")
+    assert summary.total_riel == 318000

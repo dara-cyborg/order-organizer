@@ -12,6 +12,7 @@ from ..domain.models import (
     IncomingMessage,
     MessageRef,
     Order,
+    OrderRangeSummary,
     OrderStatus,
     ParsedLine,
     Topic,
@@ -110,7 +111,7 @@ class SQLiteOrderRepository:
     def find_by_message(self, ref: MessageRef) -> list[Order]:
         rows = self._connection.execute(
             """
-            SELECT o.*
+            SELECT DISTINCT o.*
             FROM orders o
             LEFT JOIN order_posts p
               ON p.order_id = o.id AND p.chat_id = o.chat_id
@@ -240,6 +241,42 @@ class SQLiteOrderRepository:
             paid_count,
             _signed_cents_to_usd(kok_cents),
             kok_count,
+        )
+
+    def sum_order_range(self, ref: MessageRef) -> OrderRangeSummary:
+        matched = self.find_by_message(ref)
+        if not matched:
+            return OrderRangeSummary(0, Decimal("0.00"), 0)
+
+        start_order = min(
+            matched,
+            key=lambda order: (order.created_at, order.ref.message_id),
+        )
+        start_created = _iso(start_order.created_at)
+        row = self._connection.execute(
+            """
+            SELECT
+                COUNT(*) AS order_count,
+                COALESCE(SUM(total_usd_cents), 0) AS total_cents,
+                COALESCE(SUM(total_riel), 0) AS total_riel
+            FROM orders
+            WHERE chat_id = ?
+              AND (
+                    created_at > ?
+                    OR (created_at = ? AND message_id >= ?)
+              )
+            """,
+            (
+                ref.chat_id,
+                start_created,
+                start_created,
+                start_order.ref.message_id,
+            ),
+        ).fetchone()
+        return OrderRangeSummary(
+            order_count=row["order_count"],
+            total_usd=_signed_cents_to_usd(row["total_cents"]),
+            total_riel=row["total_riel"],
         )
 
     def update_status(

@@ -5,7 +5,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
-from ..domain.models import CashSummary, Order, Topic
+from ..domain.models import CashSummary, Order, OrderRangeSummary, Topic
 
 
 class FormattingInfo(Protocol):
@@ -31,6 +31,9 @@ class ConfiguredMessageFormatter:
 
     def moved_notice(self, order: Order, topic: Topic) -> str:
         return moved_notice(order, topic)
+
+    def luy_report(self, summary: OrderRangeSummary) -> str:
+        return luy_report(summary)
 
 
 def unpaid_post(order: Order, info: FormattingInfo) -> str:
@@ -114,8 +117,23 @@ def total_report(summary: CashSummary, day: date, date_format: str) -> str:
     )
 
 
+def luy_report(summary: OrderRangeSummary) -> str:
+    return "\n".join(
+        [
+            "💰 Range total",
+            f"📦 Orders: {summary.order_count}",
+            f"💵 Total: {_format_usd(summary.total_usd)}",
+            f"💴 Total: {_format_riel(summary.total_riel)}",
+        ]
+    )
+
+
 def error_no_reply() -> str:
     return "Please reply to an order message"
+
+
+def error_luy_general() -> str:
+    return "Use /luy in the General topic"
 
 
 def error_not_found() -> str:

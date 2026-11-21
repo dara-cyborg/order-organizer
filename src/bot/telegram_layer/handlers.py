@@ -70,6 +70,36 @@ async def on_pp(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await message.reply_text(messages.pp_already())
 
 
+async def on_luy(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    message = update.effective_message
+    if message is None or message.from_user is None:
+        return
+    settings = context.bot_data["settings"]
+    if (
+        settings.allowed_user_ids
+        and message.from_user.id not in settings.allowed_user_ids
+    ):
+        await message.reply_text(messages.error_not_authorized())
+        return
+    if not is_general_message(message):
+        await message.reply_text(messages.error_luy_general())
+        return
+    reply = message.reply_to_message
+    if reply is None or is_topic_creation_reply(reply):
+        await message.reply_text(messages.error_no_reply())
+        return
+    ref = MessageRef(reply.chat_id, reply.message_id)
+    try:
+        summary = context.bot_data["service"].sum_from_message(ref)
+    except DomainError as exc:
+        await message.reply_text(_error_text(exc))
+        return
+    await message.reply_text(
+        messages.luy_report(summary),
+        message_thread_id=message.message_thread_id,
+    )
+
+
 async def on_total(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     message = update.effective_message
     if message is None or message.from_user is None:

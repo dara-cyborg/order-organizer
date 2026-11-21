@@ -59,6 +59,18 @@ The optional prepaid amount must not exceed the order's total. The bot posts
 one KOK summary per eligible record. The prepaid line is omitted when no
 amount is supplied.
 
+### Totalling a range
+
+Reply to an order message in the General topic with:
+
+```text
+/luy
+```
+
+The bot totals both USD and KHR from the replied-to message through the newest
+stored order in that chat. It uses original order totals and does not change
+payments or posts.
+
 ### Admin topic lookup
 
 An administrator can run the following command inside each forum topic:
@@ -223,6 +235,24 @@ When a tested update has been pushed to GitHub, run these steps on the
 Droplet. Replace `/opt/telegram-order-bot` with the installation directory
 if a different path was used.
 
+Before the first update, confirm that the repository is owned by the service
+user and that its SSH deploy key is installed. Do not add a root
+`safe.directory` exception or run the pull as `root`:
+
+```bash
+sudo chown -R telegram-order-bot:telegram-order-bot /opt/telegram-order-bot
+sudo -u telegram-order-bot -H \
+  git -C /opt/telegram-order-bot remote set-url origin \
+  git@github.com:dara-cyborg/order-organizer.git
+sudo -u telegram-order-bot -H \
+  env GIT_SSH_COMMAND="ssh -i /var/lib/telegram-order-bot/ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/var/lib/telegram-order-bot/ssh/known_hosts" \
+  git ls-remote origin
+```
+
+If `git ls-remote` reports `Permission denied (publickey)`, generate the deploy
+key as described in section 4, copy its `.pub` key to **GitHub → Repository →
+Settings → Deploy keys**, and leave write access disabled.
+
 ```bash
 # 1. Stop the bot while the update is applied
 sudo systemctl stop telegram-order-bot
@@ -232,8 +262,10 @@ sudo mkdir -p /opt/backups/telegram-order-bot
 sudo sqlite3 /opt/telegram-order-bot/data/orders.db \
   ".backup '/opt/backups/telegram-order-bot/orders-before-update-$(date +%Y%m%d-%H%M%S).db'"
 
-# 3. Download the latest tested commit
-sudo -u telegram-order-bot -H git -C /opt/telegram-order-bot pull --ff-only
+# 3. Download the latest tested commit with the deploy key
+sudo -u telegram-order-bot -H \
+  env GIT_SSH_COMMAND="ssh -i /var/lib/telegram-order-bot/ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/var/lib/telegram-order-bot/ssh/known_hosts" \
+  git -C /opt/telegram-order-bot pull --ff-only
 
 # 4. Reinstall dependencies
 sudo -u telegram-order-bot -H \
